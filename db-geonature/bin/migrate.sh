@@ -86,8 +86,27 @@ function main() {
     configureModules
 
     importCsvFilesToDestinationDb
-    importPacaAreas
-    # cleanRefGeoInDestinationDb
+    addMissingAreaTypes
+    
+    importShapeFiles
+    # TODO: demander à JM un territoire avec la ZEE pour le territoire SINP (précision moindre)
+    # area/bin/initialize.sh: créé le territoire SINP dans l_areas depuis un téléchargement des données des 
+    # régions d'IGN. Puis il  supprime toutes les zones hors SINP. il faudrait les "desactiver" seulement. 
+    # Plutôt que de télécharger la région pour s'en servir comme territoire 
+    # SINP, il faudrait se baser sur une fichier avec la géométrie du SINP préparée à l'avance.
+    
+    populateMunicipalities
+    # TODO: pour li_municipalities demander à JM de compléter le shape des communes    
+    # miss : id_municipality, statut, insee_arr, code_epci
+    
+    buildGrids
+    # TODO: checker si les mailles par défaut couvrent la mer
+    # TODO: ajouter les mailles : geonature db upgrade ref_geo_inpn_grids_**
+    # TODO: désactiver les mailles hors territoire + demander à JM les mailles dans l'eau
+    # TODO: pour li_grids: reconstruire à partir de l_areas
+    # area-outside/data/sql/update/03_insert_meshes.sql
+    
+    cleanRefGeoInDestinationDb
     cleanUsersInDestinationDb
     addPermissions
 
@@ -104,11 +123,13 @@ function main() {
     # insertCbnaDataToGN
     # insertCbnmcDataToGN
 
+    # TODO: manage sftp
     # insertTaxhubDataToGN
 
     enableAllGeoAreas
     reloadObservationsAreasLinks
 
+    # miss maintenance/data/raw/synthese_infos.json
     # startMaintenanceTask
 
     createSyntheseViewForAtlas
@@ -377,9 +398,6 @@ function importCsvFilesToDestinationDb() {
     printMsg "Import to destination database the CSV files..."
 
     importCsvToDst "ref_geo.bib_areas_types"
-    # TODO: build grids and municipalities from l_areas
-    # importCsvToDst "ref_geo.li_grids"
-    # importCsvToDst "ref_geo.li_municipalities"
 
     importCsvToDst "utilisateurs.bib_organismes" "uuid_organisme, nom_organisme, adresse_organisme, cp_organisme, ville_organisme, tel_organisme, fax_organisme, email_organisme, url_organisme, url_logo, additional_data, meta_create_date, meta_update_date"
     importCsvToDst "utilisateurs.t_roles" "groupe, uuid_role, identifiant, nom_role, prenom_role, desc_role, pass, pass_plus, email, remarques, active, champs_addi, date_insert, date_update"
@@ -390,58 +408,26 @@ function importCsvFilesToDestinationDb() {
     importSourceToDst
 }
 
-function importPacaAreas() {
-    printMsg "Import PACA shapefiles into ref_geo.l_areas..."
+function addMissingAreaTypes() {
+    executeSqlFile "027_insert_missing_area_types.sql"
+}
 
-    local shapefile_dir="${root_dir}/area/data/shp/couches_paca"
-    local layers=(
-        en_apb
-        en_ens
-        en_n2000_sic
-        en_n2000_zps
-        en_pn_aire_adhesion
-        en_pnr
-        en_pn_zone_coeur
-        en_rbd
-        en_rbi
-        en_rb_zc
-        en_rb_zt
-        en_rb_ztamp
-        en_ripn
-        en_rncfs
-        en_rnn
-        en_rnr
-        en_sites_cen
-        en_sites_cen_geres
-        en_sites_cl
-        en_sites_ramsar
-        en_znieff1
-        en_znieff1_mer
-        en_znieff2
-        en_znieff2_mer
-        ign_communes
-        ign_departements
-        ign_epci
-        ign_regions
-    )
-    local layer
-    local shapefile
+function importShapeFiles() {
+    local script="area"
+    local script_root_dir="${root_dir}/${script}"
+    local script_bin_dir="${script_root_dir}/bin"
+    local script_raw_dir="${script_root_dir}/data/raw"
+    cd "${script_bin_dir}"
+    ./import-shpx.sh
+}
 
-    for layer in "${layers[@]}"; do
-        shapefile="${shapefile_dir}/${layer}.shp"
-        if [[ ! -f "${shapefile}" ]]; then
-            exitScript "ERROR: required PACA shapefile not found: ${shapefile}" 1
-        fi
+function populateMunicipalities() {
+    executeSqlFile "028_populate_municipalities.sql"
+}
 
-        printInfo "Load ${layer}.shp into staging table..."
-        shp2pgsql -d -D -s 2154 -g geom -W UTF-8 "${shapefile}" "public.tmp_paca_areas_${layer}" | \
-            PGPASSWORD="${dbgn_db_destination_password}" psql \
-                -v ON_ERROR_STOP=1 \
-                -h "${dbgn_db_destination_host}" -p "${dbgn_db_destination_port}" \
-                -U "${dbgn_db_destination_user}" -d "${dbgn_db_destination_name}"
-    done
-
-    executeSqlFile "200_insert_paca_areas.sql"
+function buildGrids() {
+    # TODO
+    :
 }
 
 function importCorRolesCsvToDst() {
@@ -487,6 +473,7 @@ function importSourceToDst() {
 
 function cleanRefGeoInDestinationDb()  {
     printMsg "Clean ref geo data in destination database..."
+    # TODO: no data in l_areas with M1 M5 etc
 
     executeSqlFile "030_clean_ref_geo_data.sql"
 }
