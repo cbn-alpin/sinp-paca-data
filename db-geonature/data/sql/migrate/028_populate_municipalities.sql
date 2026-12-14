@@ -1,7 +1,4 @@
 BEGIN;
--- Ref: area-outside/data/sql/update/03_insert_admin_areas.sql
--- TODO: check if id_municipality is to be created or fetch somewhere
--- TODO: missing fields statut, insee_arr, code_epci
 
 \echo 'Insert COM in li_municipalities'
 CREATE SEQUENCE IF NOT EXISTS ref_geo.li_municipalities_id_municipality_seq;
@@ -25,14 +22,24 @@ SELECT setval(
 );
 
 INSERT INTO ref_geo.li_municipalities (
-    id_area, insee_com, nom_com, insee_dep, insee_reg
+    id_area, 
+    insee_com, 
+    nom_com, 
+    insee_dep, 
+    insee_reg, 
+    -- insee_arr, -- WARNING: la BDD attend var(2) mais la donnée est en var(3)
+    code_epci,
+    "status"
 )
     SELECT
         la.id_area,
         la.area_code,
         la.area_name,
         la.additional_data ->> 'insee_dep',
-        la.additional_data ->> 'insee_reg'
+        la.additional_data ->> 'insee_reg',
+        -- la.additional_data ->> 'insee_arr',
+        RIGHT(la.additional_data ->> 'cleab_epci', 9),
+        la.additional_data ->> 'statut'
     FROM ref_geo.l_areas AS la
     WHERE la.id_type = ref_geo.get_id_area_type('COM')
         AND substring(la.area_code FROM 1 FOR 2) IN ('04','05','06','13','83','84')

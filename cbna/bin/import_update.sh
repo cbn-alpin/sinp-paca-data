@@ -68,8 +68,17 @@ function main() {
     # Start script
     printInfo "${app_name} script started at: ${fmt_time_start}"
 
-    downloadDataArchive
-    extractArchive
+    # downloadDataArchive
+    # extractArchive
+
+    # users.csv: duplicated Paula.Spinosi and jm.genis (duplicate idenitifiant)
+    # organism.csv: ajot de la ligne dfa56fdf-da1f-411d-9ffc-b470e38f0d79	Inventaire National du Patrimoine Naturel" (INPN)	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	I
+    # acquisition_framework.csv : colonne cor_actors_organism remplacer les null par : {{dfa56fdf-da1f-411d-9ffc-b470e38f0d79,1}} 
+    # TODO: manage cor_territory NULL,NULL cases in synthese.csv
+        # -- 6380ae7d-fefa-4dcc-e053-2614a8c019dd
+        # -- 4a9dda1f-b897-3e13-e053-2614a8c02b7c
+        # -- 8cc46f43-c19e-288e-e053-5014a8c021dd
+        # -- 75357b46-abbb-77b1-e053-2614a8c08a42
     prepareDb
 
     buildTablePrefix
@@ -108,17 +117,17 @@ function main() {
     executeCopy "synthese"
     displayStats "synthese"
 
-    executeUpgradeScript "synthese" "insert"
-    executeUpgradeScript "synthese" "update"
+    # executeUpgradeScript "synthese" "insert"
+    # executeUpgradeScript "synthese" "update"
 
-    reloadCorAreaSynthese
+    # reloadCorAreaSynthese
 
-    executeUpgradeScript "synthese" "delete"
-    executeUpgradeScript "dataset" "delete"
-    executeUpgradeScript "acquisition framework" "delete"
-    executeUpgradeScript "user" "delete"
-    executeUpgradeScript "organism" "delete"
-    executeUpgradeScript "source" "delete"
+    # executeUpgradeScript "synthese" "delete"
+    # executeUpgradeScript "dataset" "delete"
+    # executeUpgradeScript "acquisition framework" "delete"
+    # executeUpgradeScript "user" "delete"
+    # executeUpgradeScript "organism" "delete"
+    # executeUpgradeScript "source" "delete"
 
     #+----------------------------------------------------------------------------------------------------------+
     # Display script execution infos
@@ -176,6 +185,7 @@ function parseCsv() {
     fi
     declare -n csv_file="cbna_filename_${data_type_abbr}"
     local csv_to_import="${csv_file%.csv}_rti.csv"
+    local parser_config="${conf_dir}/parser_actions_update.ini"
 
     # Exit if CSV file not found
     if ! [[ -f "${raw_dir}/${csv_file}" ]]; then
@@ -183,11 +193,18 @@ function parseCsv() {
     fi
 
     printMsg "Parse ${type^^} CSV file..."
-    if [[ ! -f "${raw_dir}/${csv_to_import}" ]]; then
+    if [[ ! -f "${raw_dir}/${csv_to_import}" \
+        || "${raw_dir}/${csv_file}" -nt "${raw_dir}/${csv_to_import}" \
+        || "${parser_config}" -nt "${raw_dir}/${csv_to_import}" ]]; then
         cd "${root_dir}/import-parser/"
+        if [[ "${parser_env_ready:-false}" != true ]]; then
+            printMsg "Prepare import parser environment..."
+            pipenv sync --python "$(command -v python3)"
+            parser_env_ready=true
+        fi
         pipenv run python ./bin/gn_import_parser.py \
             --type "${type_abbr}" \
-            --config "${conf_dir}/parser_actions_update.ini" \
+            --config "${parser_config}" \
             "${raw_dir}/${csv_file}"
     else
         printVerbose "${type^^} CSV file already parsed." ${Gra}
@@ -220,7 +237,7 @@ function executeCopy() {
 
     printMsg "Copy ${type^^} in GeoNature database..."
     export PGPASSWORD="${db_super_pass}"; \
-        psql -h "${db_host}" -U "${db_super_user}" -d "${db_name}" \
+        psql -v ON_ERROR_STOP=1 -h "${db_host}" -U "${db_super_user}" -d "${db_name}" \
             -v "${psql_var}=${table}" \
             -v gnDbOwner="${db_user}" \
             -v csvFilePath="${raw_dir}/${csv_to_import}" \

@@ -87,24 +87,17 @@ function main() {
 
     importCsvFilesToDestinationDb
     addMissingAreaTypes
-    
+    # TODO: exec geonature cli pour importer le grids ?
     importShapeFiles
     # TODO: demander à JM un territoire avec la ZEE pour le territoire SINP (précision moindre)
-    # area/bin/initialize.sh: créé le territoire SINP dans l_areas depuis un téléchargement des données des 
-    # régions d'IGN. Puis il  supprime toutes les zones hors SINP. il faudrait les "desactiver" seulement. 
-    # Plutôt que de télécharger la région pour s'en servir comme territoire 
-    # SINP, il faudrait se baser sur une fichier avec la géométrie du SINP préparée à l'avance.
     
     populateMunicipalities
-    # TODO: pour li_municipalities demander à JM de compléter le shape des communes    
-    # miss : id_municipality, statut, insee_arr, code_epci
-    
-    buildGrids
-    # TODO: checker si les mailles par défaut couvrent la mer
-    # TODO: ajouter les mailles : geonature db upgrade ref_geo_inpn_grids_**
-    # TODO: désactiver les mailles hors territoire + demander à JM les mailles dans l'eau
+
+    # TODO: on veut quelles mailles en PACA
+    # TODO: demander à JM les mailles dans l'eau
     # TODO: pour li_grids: reconstruire à partir de l_areas
     # area-outside/data/sql/update/03_insert_meshes.sql
+    # buildGrids
     
     cleanRefGeoInDestinationDb
     cleanUsersInDestinationDb
@@ -120,25 +113,26 @@ function main() {
     executeExportModuleScripts
     transfertExportModuleTablesConfig
 
-    # insertCbnaDataToGN
-    # insertCbnmcDataToGN
+    insertCbnaDataToGN
+    # # insertCbnmedDataToGN
+    # # insertCenPacaDataToGN
 
-    # TODO: manage sftp
-    # insertTaxhubDataToGN
+    # # TODO: manage sftp
+    # # insertTaxhubDataToGN
 
-    enableAllGeoAreas
-    reloadObservationsAreasLinks
+    # enableAllGeoAreas
+    # reloadObservationsAreasLinks
 
-    # miss maintenance/data/raw/synthese_infos.json
-    # startMaintenanceTask
+    # # miss maintenance/data/raw/synthese_infos.json
+    # # startMaintenanceTask
 
-    createSyntheseViewForAtlas
+    # createSyntheseViewForAtlas
 
-    cleanMetadataTables
+    # cleanMetadataTables
 
-    #+----------------------------------------------------------------------------------------------------------+
-    # Display script execution infos
-    displayTimeElapsed
+    # #+----------------------------------------------------------------------------------------------------------+
+    # # Display script execution infos
+    # displayTimeElapsed
 }
 
 function runChecks {
@@ -679,42 +673,6 @@ function transfertExportModuleTablesConfig() {
     executeQuery "DROP TABLE IF EXISTS gn_exports.tmp_exports"
 }
 
-function transfertFlaviaGn2PgSchema() {
-    printMsg "Transfert Flavia gn2pg schemas from source to destination database..."
-
-    transfertSchema "gn2pg_flavia"
-}
-
-function cleanFlaviaGn2Pg() {
-    printMsg "Clean Flavia Gn2Pg schemas in destination database..."
-
-    executeSqlFileWithInterpolatedVar "200_clean_gn2pg_flavia_data.sql"
-}
-
-function insertFlaviaGn2PgDataToGN() {
-    printMsg "Insert data from Flavia gn2pg schemas in destination database..."
-
-    exexecuteSqlFileAsAdmin "210_insert_gn2pg_flavia_data.sql"
-}
-
-function transfertLpoGn2PgSchema() {
-    printMsg "Transfert LPO gn2pg schemas from source to destination database..."
-
-    transfertSchema "gn2pg_lpo"
-}
-
-function cleanLpoGn2Pg() {
-    printMsg "Clean LPO Gn2Pg schemas in destination database..."
-
-    executeSqlFileWithInterpolatedVar "220_clean_gn2pg_lpo_data.sql"
-}
-
-function insertLpoGn2PgDataToGN() {
-    printMsg "Insert data from LPO gn2pg schemas in destination database..."
-
-    executeSqlFile "230_insert_gn2pg_lpo_data.sql"
-}
-
 function transfertSchema() {
     local schema_name="${1}"
     printInfo "🚀 Starting transfert of ${schema_name} schema..."
@@ -745,10 +703,14 @@ function insertCbnaDataToGN() {
     runImportUpdateScript "${org}"
 }
 
-function insertCbnmcDataToGN() {
-    local org="cbnmc"
-    printMsg "Insert ${org^^} data to Synthese in destination database..."
-    runImportUpdateScript "${org}"
+function insertCbnmedDataToGN() {
+    # TODO
+    :
+}
+
+function insertCenPacadDataToGN() {
+    # TODO
+    :
 }
 
 function runImportUpdateScript() {
@@ -784,7 +746,7 @@ function runImportUpdateScript() {
 
     printVerbose "Run import script for ${org^^}"
     cd "${script_root_dir}/bin"
-    ./import.sh --verbose
+    ./import_update.sh --verbose
 }
 
 function insertTaxhubDataToGN() {
