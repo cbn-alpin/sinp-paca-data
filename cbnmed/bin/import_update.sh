@@ -86,36 +86,49 @@ function main() {
     executeUpgradeScript "organism" "insert"
     executeUpgradeScript "organism" "update"
 
-    parseCsv "user" "u"
-    executeCopy "user"
-    displayStats "user"
-    executeUpgradeScript "user" "insert"
-    executeUpgradeScript "user" "update"
+    # TODO: no users?
+    # parseCsv "user" "u"
+    # executeCopy "user"
+    # displayStats "user"
+    # executeUpgradeScript "user" "insert"
+    # executeUpgradeScript "user" "update"
 
+    # TODO: acquisition_framework.csv : colonne cor_actors_organism remplacer les null par?
+    # temp: e58e4dba-3172-421e-b307-6318491b6ee0 org "Autre"
+    # - a6c74645-efd6-4f63-9cc3-91ea9d8257ce
+    # - 84862a89-aaa6-49cf-ac3a-dedadbaefa4a
+    # - e15c74f9-f806-416f-9f30-aca1d546d0b6   
+    # - c4281c57-73b0-4436-ac7c-287996c3dbe0 
     parseCsv "acquisition framework" "af"
     executeCopy "acquisition framework"
     displayStats "acquisition framework"
     executeUpgradeScript "acquisition framework" "insert"
     executeUpgradeScript "acquisition framework" "update"
 
+    # datasets.csv: doublon sur la colonne shortname
+        # e04d2001-6677-47e4-8e33-b525e3669ec9 — Cartographie N2000 Petit Rhône (doublon)
+        # 48173623-5003-4dec-8a75-f5c4d86454ae — Carto N2000 Étoile-Garlaban (doublon)
+        # c15a18f4-39cb-4289-b07d-62c67e72fe9f — NEO (doublon)
+        # 1e056ad4-6736-4e70-9459-2c661dbb2724 — flore CBNMC (doublon)
     parseCsv "dataset" "d"
     executeCopy "dataset"
     displayStats "dataset"
     executeUpgradeScript "dataset" "insert"
     executeUpgradeScript "dataset" "update"
 
-    parseCsv "synthese" "s"
-    executeCopy "synthese"
-    displayStats "synthese"
-    executeUpgradeScript "synthese" "insert"
-    executeUpgradeScript "synthese" "update"
+    # TODO: file too large
+    # parseCsv "synthese" "s"
+    # executeCopy "synthese"
+    # displayStats "synthese"
+    # executeUpgradeScript "synthese" "insert"
+    # executeUpgradeScript "synthese" "update"
 
     reloadCorAreaSynthese
 
-    executeUpgradeScript "synthese" "delete"
+    # executeUpgradeScript "synthese" "delete"
     executeUpgradeScript "dataset" "delete"
     executeUpgradeScript "acquisition framework" "delete"
-    executeUpgradeScript "user" "delete"
+    # executeUpgradeScript "user" "delete"
     executeUpgradeScript "organism" "delete"
     executeUpgradeScript "source" "delete"
 

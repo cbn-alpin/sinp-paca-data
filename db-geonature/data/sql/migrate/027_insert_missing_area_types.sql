@@ -32,4 +32,26 @@ INSERT INTO ref_geo.bib_areas_types (type_name, type_code)
         WHERE type_code = 'REG'
     );
 
+INSERT INTO ref_geo.bib_areas_types (type_name, type_code, type_desc, size_hierarchy)
+    SELECT 'Mailles 2*2', 'M2', 'Type maille INPN 2*2km', 2000
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM ref_geo.bib_areas_types
+        WHERE type_code = 'M2'
+    );
+INSERT INTO ref_geo.bib_areas_types (type_name, type_code, type_desc, size_hierarchy)
+    SELECT 'Mailles 20*20', 'M20', 'Type maille INPN 20*20km', 20000
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM ref_geo.bib_areas_types
+        WHERE type_code = 'M20'
+    );
+INSERT INTO ref_geo.bib_areas_types (type_name, type_code, type_desc, size_hierarchy)
+    SELECT 'Mailles 50*50', 'M50', 'Type maille INPN 50*50km', 50000
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM ref_geo.bib_areas_types
+        WHERE type_code = 'M50'
+    );
+
 COMMIT;

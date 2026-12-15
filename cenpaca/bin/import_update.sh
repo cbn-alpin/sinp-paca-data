@@ -85,7 +85,36 @@ function main() {
     displayStats "organism"
     executeUpgradeScript "organism" "insert"
     executeUpgradeScript "organism" "update"
-
+    # TODO: fix these warning: except for  63ae155d all  organisms are present in bib_org...
+    # List of lines with unknown organism codes:
+    # 63ae155d-6046-4012-a78c-8f10f909a261: 2, 5, 8, 9, 14, 22, 28, 29, 37, 48, 54, 60, 62, 64, 65, 75, 80, 84, 95, 97, 99, 107, 108, 113, 114, 120, 121, 124, 153, 156, 157, 161, 164, 165, 173, 174, 188, 189, 194, 197, 200, 201, 202, 211, 212, 227, 237, 238, 248, 251, 259, 261, 263, 264, 265, 274, 277, 280, 286, 321, 399
+    # ?? 5a433bd0-2078-25d9-e053-2614a8c026f8: 68, 91, 246, 284, 292, 301, 304, 345, 425
+    # 0b8960d0-4688-43ae-b428-8d54e8aed7d1: 299
+    # 548257cf-8e0c-443a-a41d-5dfd09f26fea: 308
+    # 5a433bd0-1fbe-25d9-e053-2614a8c026f8: 309
+    # fb15dde4-a9b5-4727-acbc-244d67149c6e: 311
+    # 29d0fbc6-922e-4856-911e-8a33d76d438c: 312
+    # 5a433bd0-20dd-25d9-e053-2614a8c026f8: 323
+    # 65327dcc-8b28-11eb-833a-fab7a7562f4a: 325
+    # 5a433bd0-1fb2-25d9-e053-2614a8c026f8: 329
+    # 43ec210b-df69-48ff-b62d-ad0f39b0a367: 330
+    # ece32005-cc60-49aa-a2ff-d8f70c538832: 334
+    # 3c4ba340-cc30-4036-b20f-7cead6b289d8: 337
+    # 1261c13f-a972-41bf-84fd-39c0d1d4a46a: 346
+    # 27a81ccb-9923-4b62-ba7d-b48f9929e99a: 355
+    # 5a433bd0-1fcf-25d9-e053-2614a8c026f8: 358
+    # a14a142d-a3f0-126f-e053-2614a8c0cfbe: 369
+    # b89c5d33-4753-4a65-9ec1-5182daa1dd00: 370
+    # c93b812a-f0cf-4adc-b6df-c349103cb150: 371
+    # 4074bda6-9dcf-4c37-9027-709a284c7d2d: 381
+    # 33d70857-d746-4798-839a-e0f27e942a50: 387
+    # e2196374-e5f4-44b9-8ebf-3ec1388639a6: 389
+    # 5a433bd0-204c-25d9-e053-2614a8c026f8: 391
+    # 62f6dc18-1b62-0553-e053-2614a8c052d6: 398, 421
+    # c70abd49-aadf-4382-8e47-91d89b75a872: 403
+    # 1bca4adb-9b14-45d8-b36f-caf515528cda: 417
+    # 5a433bd0-2022-25d9-e053-2614a8c026f8: 420
+    # 5f832fc3-7e58-3553-e053-2614a8c09903: 438
     parseCsv "user" "u"
     executeCopy "user"
     displayStats "user"
@@ -104,6 +133,7 @@ function main() {
     executeUpgradeScript "dataset" "insert"
     executeUpgradeScript "dataset" "update"
 
+    # TODO: issue with id digitiser?
     parseCsv "synthese" "s"
     executeCopy "synthese"
     displayStats "synthese"

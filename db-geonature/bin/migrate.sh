@@ -87,18 +87,8 @@ function main() {
 
     importCsvFilesToDestinationDb
     addMissingAreaTypes
-    # TODO: exec geonature cli pour importer le grids ?
     importShapeFiles
-    # TODO: demander à JM un territoire avec la ZEE pour le territoire SINP (précision moindre)
-    
     populateMunicipalities
-
-    # TODO: on veut quelles mailles en PACA
-    # TODO: demander à JM les mailles dans l'eau
-    # TODO: pour li_grids: reconstruire à partir de l_areas
-    # area-outside/data/sql/update/03_insert_meshes.sql
-    # buildGrids
-    
     cleanRefGeoInDestinationDb
     cleanUsersInDestinationDb
     addPermissions
@@ -114,25 +104,28 @@ function main() {
     transfertExportModuleTablesConfig
 
     insertCbnaDataToGN
-    # # insertCbnmedDataToGN
-    # # insertCenPacaDataToGN
+    insertCbnmedDataToGN
+    insertCenPacadDataToGN
 
-    # # TODO: manage sftp
-    # # insertTaxhubDataToGN
+    # TODO: import ZITH data from old db? cf aura scripts
+    # TODO: import pn_paca et pnr_paca de old vers l_areas
+    # TODO: exec Arnaud scripts in exports
 
-    # enableAllGeoAreas
-    # reloadObservationsAreasLinks
+    # insertTaxhubDataToGN
 
-    # # miss maintenance/data/raw/synthese_infos.json
-    # # startMaintenanceTask
+    enableAllGeoAreas
+    reloadObservationsAreasLinks
 
-    # createSyntheseViewForAtlas
+    # miss maintenance/data/raw/synthese_infos.json
+    # startMaintenanceTask
 
-    # cleanMetadataTables
+    createSyntheseViewForAtlas
 
-    # #+----------------------------------------------------------------------------------------------------------+
-    # # Display script execution infos
-    # displayTimeElapsed
+    cleanMetadataTables
+
+    #+----------------------------------------------------------------------------------------------------------+
+    # Display script execution infos
+    displayTimeElapsed
 }
 
 function runChecks {
@@ -419,11 +412,6 @@ function populateMunicipalities() {
     executeSqlFile "028_populate_municipalities.sql"
 }
 
-function buildGrids() {
-    # TODO
-    :
-}
-
 function importCorRolesCsvToDst() {
     printInfo "Import CSV to table utilisateurs.cor_roles"
 
@@ -467,8 +455,6 @@ function importSourceToDst() {
 
 function cleanRefGeoInDestinationDb()  {
     printMsg "Clean ref geo data in destination database..."
-    # TODO: no data in l_areas with M1 M5 etc
-
     executeSqlFile "030_clean_ref_geo_data.sql"
 }
 
@@ -704,13 +690,15 @@ function insertCbnaDataToGN() {
 }
 
 function insertCbnmedDataToGN() {
-    # TODO
-    :
+    local org="cbnmed"
+    printMsg "Insert ${org^^} data to Synthese in destination database..."
+    runImportUpdateScript "${org}"
 }
 
 function insertCenPacadDataToGN() {
-    # TODO
-    :
+    local org="cenpaca"
+    printMsg "Insert ${org^^} data to Synthese in destination database..."
+    runImportUpdateScript "${org}"
 }
 
 function runImportUpdateScript() {
