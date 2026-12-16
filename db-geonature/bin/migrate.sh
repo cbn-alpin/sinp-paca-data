@@ -99,24 +99,21 @@ function main() {
 
     migratePermissionRequests
 
+    # TODO
     # transfertExportModuleTables
+    
     executeExportModuleScripts
     transfertExportModuleTablesConfig
+    executeParkExports
 
     insertCbnaDataToGN
-    insertCbnmedDataToGN
-    insertCenPacadDataToGN
-
-    # TODO: import ZITH data from old db? cf aura scripts
-    # TODO: import pn_paca et pnr_paca de old vers l_areas
-    # TODO: exec Arnaud scripts in exports
-
-    # insertTaxhubDataToGN
+    # insertCbnmedDataToGN # synthese file corrupted?
+    # insertCenPacadDataToGN
 
     enableAllGeoAreas
     reloadObservationsAreasLinks
 
-    # miss maintenance/data/raw/synthese_infos.json
+    # TODO
     # startMaintenanceTask
 
     createSyntheseViewForAtlas
@@ -590,7 +587,9 @@ function executeExportModuleScripts() {
     local files=(
         "create_synthese_blurred.sql"
         "export_catalogue_taxons_region.sql"
-        # TODO: create export cen paca and cbnmed sql files
+        # "export_sit_zh_2023.sql" # manque la table ref_geo.sit_zones_humides_2023
+        # "export_sit_zh_sensitive.sql" # manque ref_geo.sit_zones_humides
+        # "export_sit_zh_unsensitive.sql" # manque ref_geo.sit_zones_humides
     )
 
     for file in "${files[@]}"; do
@@ -657,6 +656,52 @@ function transfertExportModuleTablesConfig() {
 
     executeQuery "DROP TABLE IF EXISTS gn_exports.tmp_exports_roles"
     executeQuery "DROP TABLE IF EXISTS gn_exports.tmp_exports"
+}
+
+function executeParkExports() {
+    printMsg "Create protected-area exports and declare those with a known contact..."
+
+    local module_sql_dir="${root_dir}/modules/exports"
+    local parks=(
+        "pnr_alpilles|'FR8000046'|PNR des Alpilles|geoffrey.brun@parcduluberon.fr"
+        "pnr_baronnies_provencales|'FR8000052'|PNR des Baronnies provençales|geoffrey.brun@parcduluberon.fr"
+        "pnr_camargue|'FR8000011'|PNR de Camargue|geoffrey.brun@parcduluberon.fr"
+        "pnr_luberon|'FR8000003'|PNR du Luberon|geoffrey.brun@parcduluberon.fr"
+        "pnr_mont_ventoux|'FR8000056'|PNR du Mont-Ventoux|geoffrey.brun@parcduluberon.fr"
+        "pnr_prealpes_azur|'FR8000049'|PNR des Préalpes d'Azur|geoffrey.brun@parcduluberon.fr"
+        "pnr_queyras|'FR8000002'|PNR du Queyras|geoffrey.brun@parcduluberon.fr"
+        "pnr_sainte_baume|'FR8000053'|PNR de Sainte-Baume|geoffrey.brun@parcduluberon.fr"
+        "pnr_verdon|'FR8000033'|PNR du Verdon|geoffrey.brun@parcduluberon.fr"
+        "pn_ecrins|'FR3300005','FR3400005'|PN des Ecrins|"
+        "pn_mercantour|'FR3300006','FR3400006'|PN du Mercantour|"
+        "pn_port_cros|'FR3300002','FR3400002'|PN de Port-Cros et de Porquerolles|marie.clap@portcros-parcnational.fr"
+        "pn_calanques|'FR3300010','FR3400010'|PN des Calanques|pauline.delattre@calanques-parcnational.fr"
+    )
+
+    for park in "${parks[@]}"; do
+        IFS='|' read -r view_name area_codes label email <<< "${park}"
+
+        executeSqlFile "export_park.sql" "${module_sql_dir}" \
+            -v "view_name=${view_name}" \
+            -v "area_codes=${area_codes}" \
+            -v "sensitive_data=blurred"
+
+        if [[ -z "${email}" ]]; then
+            continue
+        fi
+
+        executeSqlFile "add_export.sql" "${module_sql_dir}" \
+            -v "view_name=${view_name}" \
+            -v "label=${label} - Synthèse" \
+            -v "description=Observations du parc. Les données sensibles sont floutées à la commune." \
+            -v "email=${email}"
+    done
+
+    executeQuery "REFRESH MATERIALIZED VIEW CONCURRENTLY gn_exports.synthese_blurred;"
+    for park in "${parks[@]}"; do
+        IFS='|' read -r view_name area_codes label email <<< "${park}"
+        executeQuery "REFRESH MATERIALIZED VIEW CONCURRENTLY gn_exports.${view_name};"
+    done
 }
 
 function transfertSchema() {
@@ -738,10 +783,8 @@ function runImportUpdateScript() {
 }
 
 function insertTaxhubDataToGN() {
+    # DONT: wait for GN2.18 command
     printMsg "Insert TaxHub data to Synthese in destination database..."
-    runTaxhubImportScript "media" "2026-10-14" "media_pifh"
-    runTaxhubImportScript "txt" "2026-10-14" "attribute_cbn"
-    runTaxhubImportScript "media" "2024-09-18" "media_bilan_pop"
     runTaxhubImportScript "media" "2026-10-20" "media_inpn"
 }
 
@@ -943,6 +986,7 @@ function executeQuery() {
 function executeSqlFile() {
     local sql_script="${1}"
     local sql_directory="${2:-${dbgn_sql_migrate_dir}}"
+    local -a psql_args=("${@:3}")
 
     printInfo "\nExecute SQL script ${sql_script} on destination database"
 
@@ -951,6 +995,7 @@ function executeSqlFile() {
         -v ON_ERROR_STOP=1 \
         -h "${dbgn_db_destination_host}" -p "${dbgn_db_destination_port}" \
         -U "${dbgn_db_destination_user}" -d "${dbgn_db_destination_name}" \
+        "${psql_args[@]}" \
         -f "${sql_directory}/${sql_script}" 2>&1 | tee /dev/tty)
 
     analyseSqlExecutionOutput "${output}" "${sql_script}"

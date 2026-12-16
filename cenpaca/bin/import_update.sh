@@ -85,10 +85,10 @@ function main() {
     displayStats "organism"
     executeUpgradeScript "organism" "insert"
     executeUpgradeScript "organism" "update"
-    # TODO: fix these warning: except for  63ae155d all  organisms are present in bib_org...
+    
     # List of lines with unknown organism codes:
     # 63ae155d-6046-4012-a78c-8f10f909a261: 2, 5, 8, 9, 14, 22, 28, 29, 37, 48, 54, 60, 62, 64, 65, 75, 80, 84, 95, 97, 99, 107, 108, 113, 114, 120, 121, 124, 153, 156, 157, 161, 164, 165, 173, 174, 188, 189, 194, 197, 200, 201, 202, 211, 212, 227, 237, 238, 248, 251, 259, 261, 263, 264, 265, 274, 277, 280, 286, 321, 399
-    # ?? 5a433bd0-2078-25d9-e053-2614a8c026f8: 68, 91, 246, 284, 292, 301, 304, 345, 425
+    # 5a433bd0-2078-25d9-e053-2614a8c026f8: 68, 91, 246, 284, 292, 301, 304, 345, 425
     # 0b8960d0-4688-43ae-b428-8d54e8aed7d1: 299
     # 548257cf-8e0c-443a-a41d-5dfd09f26fea: 308
     # 5a433bd0-1fbe-25d9-e053-2614a8c026f8: 309
@@ -127,13 +127,15 @@ function main() {
     executeUpgradeScript "acquisition framework" "insert"
     executeUpgradeScript "acquisition framework" "update"
 
+    # psql:<stdin>:163: ERREUR:  une instruction insert ou update sur la table « t_datasets » viole la contrainte de clé
+    # étrangère « fk_t_datasets_t_acquisition_frameworks »
+    # DÉTAIL : La clé (id_acquisition_framework)=(1057) n'est pas présente dans la table « t_acquisition_frameworks ».
     parseCsv "dataset" "d"
     executeCopy "dataset"
     displayStats "dataset"
     executeUpgradeScript "dataset" "insert"
     executeUpgradeScript "dataset" "update"
 
-    # TODO: issue with id digitiser?
     parseCsv "synthese" "s"
     executeCopy "synthese"
     displayStats "synthese"

@@ -68,22 +68,6 @@ function main() {
     # Start script
     printInfo "${app_name} script started at: ${fmt_time_start}"
 
-    # users.csv: duplicated Paula.Spinosi and jm.genis (duplicate idenitifiant)
-    # organism.csv: ajot de la ligne dfa56fdf-da1f-411d-9ffc-b470e38f0d79	Inventaire National du Patrimoine Naturel" (INPN)	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	I
-    # acquisition_framework.csv : colonne cor_actors_organism remplacer les null par : {{dfa56fdf-da1f-411d-9ffc-b470e38f0d79,1}} 
-    # datasets.csv remplacer cor_territory NULL,NULL cases by {METROP,Métropole}
-        # -- 6380ae7d-fefa-4dcc-e053-2614a8c019dd
-        # -- 4a9dda1f-b897-3e13-e053-2614a8c02b7c
-        # -- 8cc46f43-c19e-288e-e053-5014a8c021dd
-        # -- 75357b46-abbb-77b1-e053-2614a8c08a42
-    # datasets.csv quelques doublons sur la colonnes shortname
-        # Institut Botanique Barcelone (doublon)
-    	# CSIC-Jardin Botanique Royal
-        # ATBI Mercantour
-        # Herbier Senckenbergianum
-        # PNA Parois calcaires
-        # Parc photovoltaïque Cruis (doublon) ???
-
     downloadDataArchive
     extractArchive
     prepareDb

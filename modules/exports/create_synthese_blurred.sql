@@ -1,4 +1,5 @@
 -- Create materialized view of synthese data with blurred geometry depending on sensitivity level
+-- Taken from sinp-aura-data. PACA setting: sensitivity 1 is blurred to the municipality, as its label says.
 
 -- Enable timing
 \timing
@@ -18,7 +19,7 @@ AS $function$
     BEGIN
         SELECT INTO isBlurred
             CASE
-                WHEN ( nomenclatureCode = '1' AND areaTypeCode = 'M5' ) THEN true
+                WHEN ( nomenclatureCode = '1' AND areaTypeCode = 'COM' ) THEN true
                 WHEN ( nomenclatureCode = '2' AND areaTypeCode = 'M5' ) THEN true
                 WHEN ( nomenclatureCode = '3' AND areaTypeCode = 'M5' ) THEN true
                 WHEN ( nomenclatureCode = '2.1' AND areaTypeCode = 'M1' ) THEN true
@@ -82,7 +83,7 @@ FROM gn_synthese.synthese AS s
 WHERE s.the_geom_point IS NOT NULL
     AND st.cd_nomenclature = 'Pr'
     AND sens.cd_nomenclature NOT IN ('4', '2.8')
-    AND t.type_code IN ('M1', 'M2', 'M5', 'M10', 'M20', 'M50')
+    AND t.type_code IN ('COM', 'M1', 'M2', 'M5', 'M10', 'M20', 'M50')
     AND gn_exports.is_blurred_area_type(sens.cd_nomenclature, t.type_code) = TRUE
 WITH DATA;
 
