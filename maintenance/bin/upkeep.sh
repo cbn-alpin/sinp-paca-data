@@ -324,16 +324,6 @@ function refreshGeoNatureExport() {
     alert $? "${msg}"
 }
 
-function refreshBiodivTerritory() {
-    msg="Refreshing Biodiv'territory materialized views on db-srv..."
-    notify "${msg}"
-    export PGPASSWORD="${db_pass}"; \
-        psql -h "${db_host}" -U "${db_user}" -d "${db_name}" \
-            -v ON_ERROR_STOP=1 \
-            -f "${root_dir}/biodivterritory/data/sql/update/refresh_materialized_views.sql"
-    alert $? "${msg}"
-}
-
 function refreshAtlas() {
     msg="Refreshing Atlas materialized views on db-srv..."
     notify "${msg}"
