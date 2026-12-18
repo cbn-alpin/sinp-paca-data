@@ -76,34 +76,29 @@ function main() {
         printInfo "No update script running => continue..."
 
         checkNewData
-        sendStartMessage
+        # sendStartMessage
         if [[ "${has_new_data}" == "true" ]]; then
             updateOutsideObservations
-            if [[ "${gnuk_update_inpn_images}" == "true" ]]; then
-                 updateInpnImages
-            else
-                notify "🟠 Updating INPN images disabled => skip updating INPN images..."
-            fi
+            # if [[ "${gnuk_update_inpn_images}" == "true" ]]; then
+            #      updateInpnImages
+            # else
+            #     notify "🟠 Updating INPN images disabled => skip updating INPN images..."
+            # fi
             upsertValidations
             refreshGeoNatureCore
             refreshGeoNatureExport
-            if [[ "${gnuk_refresh_biodiv_territory}" == "true" ]]; then
-                 refreshBiodivTerritory
-            else
-                notify "🟠 Refreshing Biodiv Territory disabled => skip refreshing Biodiv Territory..."
-            fi
             if [[ "${gnuk_refresh_atlas}" == "true" ]]; then
-                 refreshAtlas
+                 refreshAtlas # TODO
             else
                 notify "🟠 Refreshing Atlas disabled => skip refreshing Atlas..."
             fi
         else
             printError "No new data => stop upkeeping !"
         fi
-        sendStopMessage
+        # sendStopMessage
     else
         printError "Updating data script running => stop upkeeping: ${update_script_running} !"
-        sendDelayedMessage
+        # sendDelayedMessage
     fi
 
     #+----------------------------------------------------------------------------------------------------------+
@@ -207,11 +202,11 @@ function writeNewJsonContent() {
 
 function sendStartMessage() {
     buildNewDataDetails
-    sendTelegram "🚀 ${app_name} started on ${HOSTNAME^^} …
-        Update script running: ${update_script_running}
-        Has new data: ${has_new_data}
-        Reason: ${reason}
-        ${new_data_details-}"
+    # sendTelegram "🚀 ${app_name} started on ${HOSTNAME^^} …
+    #     Update script running: ${update_script_running}
+    #     Has new data: ${has_new_data}
+    #     Reason: ${reason}
+    #     ${new_data_details-}"
 }
 
 function buildNewDataDetails() {
@@ -247,6 +242,7 @@ function updateOutsideObservations() {
 }
 
 function updateInpnImages() {
+    # attednre la 2.18 
     msg="Updating bib_noms table with new observations scientific names..."
     export PGPASSWORD="${db_pass}"; \
         psql -h "${db_host}" -U "${db_user}" -d "${db_name}" \
@@ -265,18 +261,18 @@ function updateInpnImages() {
         cd "${bin_dir}"
     else
         notify "Copy update_sinp_image.sh script on web-srv..."
-        scp "${data_dir}/bash/update_sinp_images.sh" geonat@web-aura-sinp:~/dwl/
+        scp "${data_dir}/bash/update_sinp_images.sh" geonat@web-paca-sinp:~/dwl/
 
-        ssh -q geonat@web-aura-sinp [[ -f ${inpn_media_script_dir}/config.py ]] && \
+        ssh -q geonat@web-paca-sinp [[ -f ${inpn_media_script_dir}/config.py ]] && \
             printVerbose "INPN Img config file exists." || \
             printError "🔴 INPN Img config file does not exist!";
 
-        ssh -q geonat@web-aura-sinp [[ -d ${inpn_media_script_dir}/venv ]] && \
+        ssh -q geonat@web-paca-sinp [[ -d ${inpn_media_script_dir}/venv ]] && \
             printVerbose "INPN Img venv dir exists." || \
             printError "🔴 INPN Img venv dir does not exist!";
 
         notify "Run SINP update images on web-srv..."
-        ssh geonat@web-aura-sinp ~/dwl/update_sinp_images.sh
+        ssh geonat@web-paca-sinp ~/dwl/update_sinp_images.sh
 
         # Wait until updating images on wb-srv finish
         sleep 5
@@ -350,7 +346,7 @@ function refreshAtlas() {
 
 function upsertValidations() {
     local default_date=$(date -d '15 days ago' '+%Y-%m-%d %H:%M:%S')
-    local _edit_date="${last_max_edit_date}"
+    local _edit_date="${last_max_edit_date-}"
     [[ "$_edit_date" == "null" ]] && _edit_date=""
     local _val_date="${max_validation_date}"
     [[ "$_val_date" == "null" ]] && _val_date=""
@@ -372,8 +368,8 @@ function notify() {
     local message="${1}"
     printMsg "${message}"
     computeElapsedTime
-    sendTelegram "🔵 ${message}
-        Elapsed time: ${elapsed_time}"
+    # sendTelegram "🔵 ${message}
+    #     Elapsed time: ${elapsed_time}"
 }
 
 function alert() {
@@ -395,8 +391,8 @@ function alert() {
     fi
 
     printMsg "${message}"
-    sendTelegram "${message}
-        Time: $(date)"
+    # sendTelegram "${message}
+    #     Time: $(date)"
 }
 
 function sendStopMessage() {

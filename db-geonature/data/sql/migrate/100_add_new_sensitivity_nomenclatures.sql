@@ -20,7 +20,8 @@ SET ROLE ${ownerName} ;
 UPDATE ref_nomenclatures.t_nomenclatures SET
     statut = 'Gelé'
 WHERE id_type = ref_nomenclatures.get_id_nomenclature_type('SENSIBILITE')
-    AND cd_nomenclature IN ('1', '2', '3', '4') ;
+    AND cd_nomenclature IN ('1', '2', '3') ;
+    -- Continue to use '4' => 'Aucune diffusion', as this value is hard-coded in the GeoNature source code
 
 
 \echo '-------------------------------------------------------------------------------'
