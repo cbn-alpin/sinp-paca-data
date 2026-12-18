@@ -1,5 +1,4 @@
 BEGIN;
--- TODO: ajouter un readme dans le folder shp
 
 \echo 'Insert or update PACA areas from shapefiles'
 -- Data previously inserted in table tmp_paca_areas_source
@@ -77,6 +76,15 @@ SET
     geom_4326 = EXCLUDED.geom_4326,
     "enable" = EXCLUDED."enable",
     source = COALESCE(EXCLUDED.source, ref_geo.l_areas.source),
-    additional_data = COALESCE(ref_geo.l_areas.additional_data, '{}'::jsonb) || EXCLUDED.additional_data;
+    additional_data = COALESCE(ref_geo.l_areas.additional_data, '{}'::jsonb) || EXCLUDED.additional_data
+WHERE
+    ref_geo.l_areas.area_name IS DISTINCT FROM EXCLUDED.area_name
+    OR public.ST_AsEWKB(ref_geo.l_areas.geom) IS DISTINCT FROM public.ST_AsEWKB(EXCLUDED.geom)
+    OR public.ST_AsEWKB(ref_geo.l_areas.centroid) IS DISTINCT FROM public.ST_AsEWKB(EXCLUDED.centroid)
+    OR public.ST_AsEWKB(ref_geo.l_areas.geom_4326) IS DISTINCT FROM public.ST_AsEWKB(EXCLUDED.geom_4326)
+    OR ref_geo.l_areas."enable" IS DISTINCT FROM EXCLUDED."enable"
+    OR ref_geo.l_areas.source IS DISTINCT FROM COALESCE(EXCLUDED.source, ref_geo.l_areas.source)
+    OR COALESCE(ref_geo.l_areas.additional_data, '{}'::jsonb)
+        IS DISTINCT FROM COALESCE(ref_geo.l_areas.additional_data, '{}'::jsonb) || EXCLUDED.additional_data;
 
 COMMIT;

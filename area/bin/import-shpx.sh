@@ -60,7 +60,8 @@ function importPacaAreas() {
     # Utils vars
     local shapefiles=() #array of file paths
     local layers=() #array of layer name (file without ext)
-    local -A mapping_by_layer=() #stores the mappaing settings array
+    local -A mapping_by_layer=() #stores the mapping settings array
+    local -A grids_mapping_by_layer=() #stores the mapping settings array
     local shapefile
     local layer
     local mapping
@@ -85,6 +86,10 @@ function importPacaAreas() {
        [[ ${#area_shapefile_mappings[@]} -eq 0 ]]; then
         exitScript "ERROR: configure area_shapefile_mappings in settings.ini." 1
     fi
+    if ! declare -p grids_shapefile_mappings >/dev/null 2>&1 || \
+       [[ ${#grids_shapefile_mappings[@]} -eq 0 ]]; then
+        exitScript "ERROR: configure grids_shapefile_mappings in settings.ini." 1
+    fi
 
     # Build an array of mapping indexed by filename from settings
     for mapping in "${area_shapefile_mappings[@]}"; do
@@ -98,6 +103,17 @@ function importPacaAreas() {
         mapping_by_layer["${filename}"]="${mapping}"
     done
 
+    for mapping in "${grids_shapefile_mappings[@]}"; do
+        IFS='|' read -r filename type_code area_name area_code source extra_fields <<< "${mapping}"
+        if [[ -z "${filename}" || -z "${type_code}" || -z "${area_name}" || -z "${area_code}" ]]; then
+            exitScript "ERROR: invalid shapefile mapping '${mapping}' in settings.ini; expected filename|type_code|area_name|area_code|source|additional_field..." 1
+        fi
+        if [[ -n "${grids_mapping_by_layer["${filename}"]-}" ]]; then
+            exitScript "ERROR: duplicate mapping for shapefile layer '${filename}' in settings.ini." 1
+        fi
+        grids_mapping_by_layer["${filename}"]="${mapping}"
+    done
+
     # Build an array of all shapefiles in shp folder
     mapfile -d '' -t shapefiles < <(find "${shapefile_dir}" -type f -name '*.shp' -print0 | sort -z)
     if [[ ${#shapefiles[@]} -eq 0 ]]; then
@@ -108,7 +124,7 @@ function importPacaAreas() {
     for shapefile in "${shapefiles[@]}"; do
         layer="${shapefile##*/}"
         layer="${layer%.shp}"
-        if [[ -z "${mapping_by_layer["${layer}"]-}" ]]; then
+        if [[ -z "${mapping_by_layer[$layer]-}" && -z "${grids_mapping_by_layer[$layer]-}" ]]; then
             exitScript "ERROR: no settings.ini mapping for shapefile layer '${layer}'." 1
         fi
         layers+=("${layer}")
@@ -133,6 +149,9 @@ function importPacaAreas() {
     local index
     for index in "${!layers[@]}"; do
         layer="${layers[index]}"
+        if [[ -z "${mapping_by_layer[$layer]-}" ]]; then
+            continue
+        fi
         shapefile="${shapefiles[index]}"
         mapping="${mapping_by_layer["${layer}"]}"
         IFS='|' read -r filename type_code area_name area_code source extra_fields <<< "${mapping}"
@@ -166,7 +185,54 @@ function importPacaAreas() {
             -U "${dbgn_db_user}" -d "${dbgn_db_name}" \
             -c "INSERT INTO public.tmp_paca_areas_source
                     (type_code, area_name, area_code, source, additional_data, geom)
-                SELECT '${type_code}', ${area_name}::text, ${area_code}::text,
+                SELECT '${type_code}', '${type_code}: ' || ${area_name}::text, ${area_code}::text,
+                    NULLIF('${source}', '')::text, ${additional_data_expression}, geom
+                FROM public.tmp_geom_${layer};
+                DROP TABLE public.tmp_geom_${layer};"
+    done
+
+    for index in "${!layers[@]}"; do
+        layer="${layers[index]}"
+        if [[ -z "${grids_mapping_by_layer[$layer]-}" ]]; then
+            continue
+        fi
+        shapefile="${shapefiles[index]}"
+        mapping="${grids_mapping_by_layer["${layer}"]}"
+        IFS='|' read -r filename type_code area_name area_code source extra_fields <<< "${mapping}"
+        additional_fields=()
+        if [[ -n "${extra_fields:-}" ]]; then
+            IFS='|' read -r -a additional_fields <<< "${extra_fields}"
+        fi
+        additional_data_expression="'{}'::jsonb"
+        if [[ ${#additional_fields[@]} -gt 0 ]]; then
+            additional_data_expression="jsonb_build_object("
+            for extra_index in "${!additional_fields[@]}"; do
+                extra_field="${additional_fields[extra_index]}"
+                if [[ "${extra_index}" -gt 0 ]]; then
+                    additional_data_expression+=", "
+                fi
+                additional_data_expression+="'${extra_field}', \"${extra_field}\""
+            done
+            additional_data_expression+=")"
+        fi
+
+        printInfo "Load ${layer}.shp into staging table..."
+        shp2pgsql -d -D -s 2154 -g geom -W UTF-8 "${shapefile}" "public.tmp_geom_${layer}" | \
+            PGPASSWORD="${dbgn_db_password}" psql \
+                -v ON_ERROR_STOP=1 \
+                -h "${dbgn_db_host}" -p "${dbgn_db_port}" \
+                -U "${dbgn_db_user}" -d "${dbgn_db_name}"
+        PGPASSWORD="${dbgn_db_password}" psql \
+            -v ON_ERROR_STOP=1 \
+            -h "${dbgn_db_host}" -p "${dbgn_db_port}" \
+            -U "${dbgn_db_user}" -d "${dbgn_db_name}" \
+            -c "INSERT INTO public.tmp_paca_areas_source
+                    (type_code, area_name, area_code, source, additional_data, geom)
+                SELECT '${type_code}', 'M' || ${area_name}::text, '${type_code}' || CASE
+                        WHEN strpos(${area_name}::text, 'L93') > 0 THEN
+                            substring(${area_name}::text FROM strpos(${area_name}::text, 'L93') + 3)
+                        ELSE ${area_name}::text
+                    END,
                     NULLIF('${source}', '')::text, ${additional_data_expression}, geom
                 FROM public.tmp_geom_${layer};
                 DROP TABLE public.tmp_geom_${layer};"

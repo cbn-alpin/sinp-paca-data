@@ -182,8 +182,6 @@ INSERT INTO cor_acquisition_framework_voletsinp (
     FROM gn_meta.tmp_acquisition_frameworks AS tmp
 ON CONFLICT ON CONSTRAINT pk_cor_acquisition_framework_voletsinp DO NOTHING ;
 
--- TODO: handle cor_publications
-
 \echo '-------------------------------------------------------------------------------'
 \echo 'Insert link between acquisition framework and actor => ORGANISM'
 INSERT INTO cor_acquisition_framework_actor (

@@ -1,5 +1,3 @@
-TODO
-
 # Versions visées
 
 Ces scripts visent Silene en production, GeoNature 2.10.0.dev0 (branche `feat/sinp`) avec le module Export 1.3.0.
@@ -8,8 +6,8 @@ Ils ont été joués en entier sur une copie de cette base, restaurée sous Post
 
 Sur une version récente de GeoNature, les zonages, le floutage et les vues des parcs n'ont pas été joués, seulement
 contrôlés : la requête des vues est acceptée et les types de zones existent. La déclaration `add_export.sql` ne passe
-pas en l'état. Le module Export récent demande en plus `t_exports.view_pk_column`, ici `id_synthese`, et
-`cor_exports_roles.token`. La licence `CHARTE de Silene-PACA` doit aussi exister.
+pas en l'état. Le module Export récent demande en plus `t_exports.view_pk_column`, ici `id_synthese` pour les parcs et
+`cd_ref` pour le catalogue, et `cor_exports_roles.token`. La licence `CHARTE de Silene-PACA` doit aussi exister.
 
 # Zonages des espaces naturels
 
@@ -153,15 +151,90 @@ psql -h localhost -p 5432 -U geonatadmin -d geonature2db -v ON_ERROR_STOP=1 -v v
 
 Chaque `INSERT` de la déclaration doit afficher `INSERT 0 1` au premier passage. Un `INSERT 0 0` sur le premier veut
 dire que l'export est déjà déclaré ou que la licence `CHARTE de Silene-PACA` manque, sur le second que le droit est déjà
-donné, que l'export n'a pas été déclaré ou que l'adresse ne correspond à aucun compte actif. Les
-Écrins et le Mercantour seront déclarés quand leur référent sera connu.
+donné, que l'export n'a pas été déclaré ou que l'adresse ne correspond à aucun compte actif. En production les 13
+exports ont été déclarés puis leurs droits repris par `exports-grp-admin.sql`, voir Accès aux exports.
 
-La mise à jour des vues, après celle de la Synthèse, se fait vue floutée d'abord puis les 13 parcs :
+La mise à jour des vues suit celle de la Synthèse. Elle commence par la vue floutée puis le catalogue et les 13 parcs.
+La boucle suppose le catalogue déjà créé, sinon elle s'arrête sur lui :
 
 ```bash
-(for vue in synthese_blurred pnr_alpilles pnr_baronnies_provencales pnr_camargue pnr_luberon pnr_mont_ventoux pnr_prealpes_azur pnr_queyras pnr_sainte_baume pnr_verdon pn_ecrins pn_mercantour pn_port_cros pn_calanques; do psql -h localhost -p 5432 -U geonatadmin -d geonature2db -v ON_ERROR_STOP=1 -c "REFRESH MATERIALIZED VIEW CONCURRENTLY gn_exports.$vue;" || exit 1; done)
+(for vue in synthese_blurred catalog_taxa_region pnr_alpilles pnr_baronnies_provencales pnr_camargue pnr_luberon pnr_mont_ventoux pnr_prealpes_azur pnr_queyras pnr_sainte_baume pnr_verdon pn_ecrins pn_mercantour pn_port_cros pn_calanques; do psql -h localhost -p 5432 -U geonatadmin -d geonature2db -v ON_ERROR_STOP=1 -c "REFRESH MATERIALIZED VIEW CONCURRENTLY gn_exports.$vue;" || exit 1; done)
 ```
 
 Relancer `export_park.sql` ne sert qu'à changer le mode ou les zones d'un parc, ou à appliquer une nouvelle version du
 script, qu'un rafraîchissement ne reprend pas. Le `DROP` puis `CREATE` rend la vue
 indisponible pendant sa construction.
+
+# Accès aux exports
+
+Un compte voit un export s'il peut ouvrir le module Export et si l'export est public ou donné à son compte ou à l'un
+de ses groupes. `Grp_admin` ouvre tout GeoNature et `Grp_exports` seulement le module Export. Comme `Grp_exports` compte aussi
+des partenaires, il n'est donné à aucun export des parcs.
+
+`exports-grp-admin.sql` a été joué une fois le 2026-12-16, les 13 exports des parcs étant déclarés :
+
+| Changement | Détail |
+|---|---|
+| Groupes | `jmgenis` dans `Grp_admin`, `brun_g`, `Mclap` et `pauline.delattre` dans `Grp_exports`, `brun_g` dans `Grp_sit_zh` |
+| Exports des parcs | les comptes du CBNA donnés un par un sont retirés et `Grp_admin` est donné aux 13 |
+| Référents | `brun_g` sur les 9 PNR, `Mclap` sur Port-Cros, `pauline.delattre` sur les Calanques |
+
+Il s'arrête et annule tout si le résultat n'est pas 13 exports, 13 droits de `Grp_admin`, 11 droits de référents,
+24 droits en tout et 5 appartenances aux groupes :
+
+```bash
+psql -h localhost -p 5432 -U geonatadmin -d geonature2db -v ON_ERROR_STOP=1 -f ~/data/modules/export/exports-grp-admin.sql
+```
+
+Au premier passage il a affiché `INSERT 0 1`, `INSERT 0 3`, `INSERT 0 1`, `DELETE 78`, `INSERT 0 13` et `INSERT 0 11`,
+puis les deux tableaux de contrôle, `DO` et `COMMIT`. Relancé, il affiche `DELETE 0` et des `INSERT 0 0`. Un nouveau
+référent des Écrins ou du Mercantour entre dans `Grp_exports` depuis UsersHub puis reçoit son export par
+`add_export.sql` avec son adresse.
+
+# Catalogue régional des taxons
+
+`export_catalog_taxa.sql` crée la vue matérialisée `gn_exports.catalog_taxa_region` avec une ligne par taxon et la
+déclare en export public, visible de tous ceux qui ouvrent le module Export. Il reprend
+`export_catalogue_taxons_region.sql` de `sinp-aura-data` en y ajoutant le rang, la sensibilité et les statuts.
+
+| Colonnes | Source |
+|---|---|
+| `cd_ref`, nom valide, nom vernaculaire, règne, classe, ordre | `taxonomie.taxref` |
+| Sensibilité | niveau le plus haut parmi les observations comptées du taxon, une sensibilité vide valant non sensible |
+| Protection nationale | codes de `taxonomie.bdc_statut`, France et France métropolitaine |
+| Liste rouge nationale | codes de `taxonomie.bdc_statut`, France métropolitaine |
+| Protection régionale, liste rouge régionale | codes de `taxonomie.bdc_statut`, Provence-Alpes-Côte-d'Azur |
+| Nombre d'observations et année de la dernière, pour PACA et chaque département | observations rattachées aux départements 04, 05, 06, 13, 83 et 84 |
+
+`ref_geo` n'a pas de zone pour la région PACA. Les colonnes PACA comptent donc une seule fois chaque observation
+rattachée à au moins un des six départements. Les observations en mer sans département ne sont pas comptées. Les
+filtres sont ceux que partagent les exports des parcs : présences seulement et sans les observations à ne pas
+diffuser. Une observation sensible est comptée dans son département sans besoin de géométrie floutée.
+
+```bash
+psql -h localhost -p 5432 -U geonatadmin -d geonature2db -v ON_ERROR_STOP=1 -f ~/data/modules/export/export_catalog_taxa.sql
+```
+
+La déclaration affiche `INSERT 0 1` au premier passage et `INSERT 0 0` ensuite. Avant de valider, le script vérifie
+qu'il existe une seule déclaration publique du catalogue avec la licence `CHARTE de Silene-PACA`, que le catalogue n'est
+pas vide et que les six départements existent. Sinon il annule tout. Il abandonne au bout de 30 s s'il attend derrière
+un téléchargement du catalogue. Le relancer recrée la vue, indisponible pendant sa construction. Pour la mettre à jour
+sans interruption, la rafraîchir avec les autres vues.
+
+# Retour arrière
+
+`remove_park_exports.sql` retire d'un coup ce qu'ajoutent `create_synthese_blurred.sql`, `export_park.sql` et
+`add_export.sql` : les 14 vues, les 2 fonctions et les 13 déclarations avec leurs droits, leurs planifications et leurs
+journaux de téléchargement. Ni la Synthèse, ni les zones, ni les droits du module, ni les comptes ne sont touchés. Il
+abandonne au bout de 30 s s'il attend derrière un téléchargement en cours :
+
+```bash
+psql -h localhost -p 5432 -U geonatadmin -d geonature2db -v ON_ERROR_STOP=1 -f ~/data/modules/export/remove_park_exports.sql
+```
+
+Il ne retire pas les appartenances aux groupes ajoutées par `exports-grp-admin.sql`, à retirer au besoin depuis UsersHub.
+Le catalogue se retire à part. Ses droits et ses planifications partent avec sa déclaration :
+
+```bash
+psql -h localhost -p 5432 -U geonatadmin -d geonature2db -v ON_ERROR_STOP=1 -c "BEGIN; SET LOCAL lock_timeout = '30s'; DELETE FROM gn_exports.t_exports_logs WHERE id_export IN (SELECT id FROM gn_exports.t_exports WHERE schema_name = 'gn_exports' AND view_name = 'catalog_taxa_region'); DELETE FROM gn_exports.t_exports WHERE schema_name = 'gn_exports' AND view_name = 'catalog_taxa_region'; DROP MATERIALIZED VIEW IF EXISTS gn_exports.catalog_taxa_region; COMMIT;"
+```

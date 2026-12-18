@@ -99,22 +99,18 @@ function main() {
 
     migratePermissionRequests
 
-    # TODO
-    # transfertExportModuleTables
-    
     executeExportModuleScripts
     transfertExportModuleTablesConfig
     executeParkExports
 
     insertCbnaDataToGN
-    # insertCbnmedDataToGN # synthese file corrupted?
-    # insertCenPacadDataToGN
+    insertCbnmedDataToGN
+    insertCenPacadDataToGN
 
     enableAllGeoAreas
     reloadObservationsAreasLinks
 
-    # TODO
-    # startMaintenanceTask
+    startMaintenanceTask
 
     createSyntheseViewForAtlas
 
@@ -163,7 +159,8 @@ function exportCsvFilesFromSourceDb() {
     exportCsvFromSrc "ref_geo.bib_areas_types"
     exportCsvFromSrc "ref_geo.l_areas" "id_area, id_type, area_name, area_code, geom, centroid, source, comment, enable, additional_data, meta_create_date, meta_update_date, geojson_4326"
     exportCsvFromSrc "ref_geo.li_grids"
-    exportCsvFromSrc "ref_geo.li_municipalities"
+    exportCsvFromSrc "ref_geo.sit_zones_humides_2023"
+    exportCsvFromSrc "ref_geo.sit_zones_humides"
 
     exportCsvFromSrcByQuery "utilisateurs.bib_organismes" \
         "SELECT
@@ -383,6 +380,42 @@ function importCsvFilesToDestinationDb() {
 
     importCsvToDst "ref_geo.bib_areas_types"
 
+    executeQuery "CREATE TABLE IF NOT EXISTS ref_geo.sit_zones_humides_2023 (
+            id_zh integer,
+            code varchar,
+            main_name text,
+            type_sdage text,
+            crit_delim text,
+            geom geometry(MultiPolygon, 2154),
+            surface_km2 double precision
+        );"
+    importCsvToDst "ref_geo.sit_zones_humides_2023"
+
+    executeQuery "CREATE TABLE IF NOT EXISTS ref_geo.sit_zones_humides (
+            gid integer,
+            id integer,
+            code varchar,
+            site text,
+            cod_ssbv varchar,
+            lib_ssbv text,
+            sdage text,
+            cr_delim text,
+            surf_m2 numeric,
+            moa text,
+            an_crea numeric,
+            org_crea text,
+            aut_crea text,
+            date_crea timestamp,
+            org_mod text,
+            aut_mod text,
+            date_mod timestamp,
+            ech_num varchar,
+            ref text,
+            metadonnee text,
+            geom geometry(MultiPolygon, 4326)
+        );"
+    importCsvToDst "ref_geo.sit_zones_humides"
+
     importCsvToDst "utilisateurs.bib_organismes" "uuid_organisme, nom_organisme, adresse_organisme, cp_organisme, ville_organisme, tel_organisme, fax_organisme, email_organisme, url_organisme, url_logo, additional_data, meta_create_date, meta_update_date"
     importCsvToDst "utilisateurs.t_roles" "groupe, uuid_role, identifiant, nom_role, prenom_role, desc_role, pass, pass_plus, email, remarques, active, champs_addi, date_insert, date_update"
 
@@ -540,10 +573,7 @@ function transfertExportModuleTables() {
     printMsg "Transfert export module tables from source to destination database..."
 
     local dump_file="${raw_dir}/module_exports_tables.dump"
-    local tables_to_export=(
-        "gn_exports.export_onf_contour"
-        "gn_exports.export_onf_taxon"
-    )
+    local tables_to_export=()
 
     local dump_args=()
     for table in "${tables_to_export[@]}"; do
@@ -586,10 +616,10 @@ function executeExportModuleScripts() {
     local module_sql_dir="${root_dir}/modules/exports"
     local files=(
         "create_synthese_blurred.sql"
-        "export_catalogue_taxons_region.sql"
-        # "export_sit_zh_2023.sql" # manque la table ref_geo.sit_zones_humides_2023
-        # "export_sit_zh_sensitive.sql" # manque ref_geo.sit_zones_humides
-        # "export_sit_zh_unsensitive.sql" # manque ref_geo.sit_zones_humides
+        "export_catalog_taxa.sql"
+        "export_sit_zh_2023.sql"
+        "export_sit_zh_sensitive.sql" 
+        "export_sit_zh_unsensitive.sql"
     )
 
     for file in "${files[@]}"; do
@@ -698,34 +728,11 @@ function executeParkExports() {
     done
 
     executeQuery "REFRESH MATERIALIZED VIEW CONCURRENTLY gn_exports.synthese_blurred;"
+    executeQuery "REFRESH MATERIALIZED VIEW CONCURRENTLY gn_exports.catalog_taxa_region;"
     for park in "${parks[@]}"; do
         IFS='|' read -r view_name area_codes label email <<< "${park}"
         executeQuery "REFRESH MATERIALIZED VIEW CONCURRENTLY gn_exports.${view_name};"
     done
-}
-
-function transfertSchema() {
-    local schema_name="${1}"
-    printInfo "🚀 Starting transfert of ${schema_name} schema..."
-
-    local transfert_time_start="$(date +%s)"
-    executeQuery "DROP SCHEMA IF EXISTS ${schema_name} CASCADE ;"
-    PGPASSWORD="${dbgn_db_source_password}" pg_dump -h "${dbgn_db_source_host}" -p "${dbgn_db_source_port}" \
-        -U "${dbgn_db_source_user}" -d "${dbgn_db_source_name}" \
-        -n "${schema_name}" -F c --no-tablespaces | \
-    PGPASSWORD="${dbgn_db_destination_password}" pg_restore -h "${dbgn_db_destination_host}" -p "${dbgn_db_destination_port}" \
-        -U "${dbgn_db_destination_user}" -d "${dbgn_db_destination_name}" \
-        -1 --no-tablespaces
-    local result=${PIPESTATUS[1]}
-    local transfert_time_end="$(date +%s)"
-    local transfert_time_diff="$((${transfert_time_end} - ${transfert_time_start}))"
-
-    printInfo "Total transfert time elapsed: $(displayTime "${transfert_time_diff}")"
-    if [[ ${result} -eq 0 ]]; then
-        printInfo "✅ Migration of ${schema_name} ended with success !"
-    else
-        exitScript "❌ An error occurred during the migration of ${schema_name}."
-    fi
 }
 
 function insertCbnaDataToGN() {
@@ -780,64 +787,6 @@ function runImportUpdateScript() {
     printVerbose "Run import script for ${org^^}"
     cd "${script_root_dir}/bin"
     ./import_update.sh --verbose
-}
-
-function insertTaxhubDataToGN() {
-    # DONT: wait for GN2.18 command
-    printMsg "Insert TaxHub data to Synthese in destination database..."
-    runTaxhubImportScript "media" "2026-10-20" "media_inpn"
-}
-
-function runTaxhubImportScript() {
-    local org="taxhub"
-    local org_alias="th"
-    local script_type="${1}"
-    local import_date="${2}"
-    local dataset="${3}"
-    local filename_prefix="\${${org_alias}_import_date}_sinp_paca_${org}_${dataset}"
-    local script_root_dir="${root_dir}/${org}"
-    local script_raw_dir="${script_root_dir}/data/raw"
-    local parser_root_dir="${root_dir}/import-parser"
-
-    printVerbose "Delete previously extracted files in ${script_raw_dir} :"
-    cd "${script_raw_dir}/"
-    rm -f ./*.csv
-    rm -f ./*.md
-    # Check if any .csv or .ini files exist. We expect none after the rm command.
-    if [[ -z "$(find "${script_raw_dir}/" -maxdepth 1 \( -name '*_rti.csv' -o -name '*.ini' \) -print -quit)" ]]; then
-        printVerbose "\t ${Gre}OK"
-    else
-        printVerbose "\t ${Red}KO"
-    fi
-
-    updateSettingsIniDbParameters "${org}" "${script_root_dir}/config"
-
-    printVerbose "Update other parameters in ${org^^} settings.ini file"
-    cd "${script_root_dir}/config"
-    sed -i \
-        -e "s/^${org_alias}_import_date=.*$/${org_alias}_import_date=\"${import_date}\"/" \
-        -e "s/^${org_alias}_filename_prefix=.*$/${org_alias}_filename_prefix=\"${filename_prefix}\"/" \
-        "settings.ini"
-
-    printVerbose "Check updated parameters in ${org^^} settings.ini file"
-    cat settings.ini | grep -E "^${org_alias}_(import_date|filename_prefix)="
-
-    updateSettingsIniDbParameters "import-parser" "${parser_root_dir}/config"
-
-    printVerbose "Run import ${script_type} script for ${org^^} on ${dataset} dataset"
-    cd "${script_root_dir}/bin"
-    ./import_${script_type}.sh --verbose
-}
-
-function upsertValidations() {
-    local last_maintenance_date='1970-01-01' # Set a default value for last_maintenance_date
-    printMsg "Upserting validations after ${last_maintenance_date} on db-srv..."
-    PGPASSWORD="${dbgn_db_destination_password}" psql \
-        -h "${dbgn_db_destination_host}" -p "${dbgn_db_destination_port}" \
-        -U "${dbgn_db_destination_user}" -d "${dbgn_db_destination_name}" \
-        -v ON_ERROR_STOP=1 \
-        -v lastMaintenanceDate="${last_maintenance_date}" \
-        -f "${root_dir}/maintenance/data/sql/upsert_validations.sql"
 }
 
 function enableAllGeoAreas() {
@@ -996,21 +945,6 @@ function executeSqlFile() {
         -h "${dbgn_db_destination_host}" -p "${dbgn_db_destination_port}" \
         -U "${dbgn_db_destination_user}" -d "${dbgn_db_destination_name}" \
         "${psql_args[@]}" \
-        -f "${sql_directory}/${sql_script}" 2>&1 | tee /dev/tty)
-
-    analyseSqlExecutionOutput "${output}" "${sql_script}"
-}
-
-function exexecuteSqlFileAsAdmin() {
-    local sql_script="${1}"
-    local sql_directory="${2:-${dbgn_sql_migrate_dir}}"
-
-    printInfo "\nExecute SQL script ${sql_script} as SUPERADMIN on destination database"
-
-    local output
-    output=$(PGPASSWORD="${dbgn_db_destination_superadmin_password}" psql \
-        -h "${dbgn_db_destination_host}" -p "${dbgn_db_destination_port}" \
-        -U "${dbgn_db_destination_superadmin_name}" -d "${dbgn_db_destination_name}" \
         -f "${sql_directory}/${sql_script}" 2>&1 | tee /dev/tty)
 
     analyseSqlExecutionOutput "${output}" "${sql_script}"
