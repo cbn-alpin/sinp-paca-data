@@ -107,7 +107,6 @@ function main() {
     parseCsv "synthese" "s"
     executeCopy "synthese"
     displayStats "synthese"
-
     executeUpgradeScript "synthese" "insert"
     executeUpgradeScript "synthese" "update"
 
@@ -176,6 +175,7 @@ function parseCsv() {
     fi
     declare -n csv_file="cbna_filename_${data_type_abbr}"
     local csv_to_import="${csv_file%.csv}_rti.csv"
+    local parser_config="${conf_dir}/parser_actions_update.ini"
 
     # Exit if CSV file not found
     if ! [[ -f "${raw_dir}/${csv_file}" ]]; then
@@ -183,11 +183,18 @@ function parseCsv() {
     fi
 
     printMsg "Parse ${type^^} CSV file..."
-    if [[ ! -f "${raw_dir}/${csv_to_import}" ]]; then
+    if [[ ! -f "${raw_dir}/${csv_to_import}" \
+        || "${raw_dir}/${csv_file}" -nt "${raw_dir}/${csv_to_import}" \
+        || "${parser_config}" -nt "${raw_dir}/${csv_to_import}" ]]; then
         cd "${root_dir}/import-parser/"
+        if [[ "${parser_env_ready:-false}" != true ]]; then
+            printMsg "Prepare import parser environment..."
+            pipenv sync --python "$(command -v python3)"
+            parser_env_ready=true
+        fi
         pipenv run python ./bin/gn_import_parser.py \
             --type "${type_abbr}" \
-            --config "${conf_dir}/parser_actions_update.ini" \
+            --config "${parser_config}" \
             "${raw_dir}/${csv_file}"
     else
         printVerbose "${type^^} CSV file already parsed." ${Gra}
@@ -220,7 +227,7 @@ function executeCopy() {
 
     printMsg "Copy ${type^^} in GeoNature database..."
     export PGPASSWORD="${db_super_pass}"; \
-        psql -h "${db_host}" -U "${db_super_user}" -d "${db_name}" \
+        psql -v ON_ERROR_STOP=1 -h "${db_host}" -U "${db_super_user}" -d "${db_name}" \
             -v "${psql_var}=${table}" \
             -v gnDbOwner="${db_user}" \
             -v csvFilePath="${raw_dir}/${csv_to_import}" \
